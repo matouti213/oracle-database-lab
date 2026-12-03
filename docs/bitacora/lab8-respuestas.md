@@ -75,19 +75,36 @@ Evidencia: 20261203T144534Z_C14_diagnosticar.txt.
 
 ## Parte C · C05 · ORA-01555
 1. Tamaño del undo, AUTOEXTENSIBLE, UNDO_RETENTION y a qué segundo falló el informe. ¿Qué dicen MAXQUERYLEN y SSOLDERRCNT de V$UNDOSTAT?
+1. El tablespace UNDO_L8 tenía 10 MB, con AUTOEXTENSIBLE = NO y UNDO_RETENTION = 900 segundos. El informe falló con ORA-01555 a los 20,25 s, tras leer una fila. En la franja de 14:55 a 15:02, V$UNDOSTAT mostró SSOLDERRCNT = 1, que registra un error de este tipo. MAXQUERYLEN mide la duración de la consulta más larga registrada en la franja y en esta captura salió 0. Los 20,25 s se midieron con Elapsed en SQL*Plus.
+
+Evidencias: 20261203T150146Z_C05_entender.txt y 20261203T150220Z_C05_diagnosticar.txt.
 2. ¿Quién sufre el error y quién lo provoca? ¿Por qué RETENTION GUARANTEE no es gratis?
+2. El error lo sufre el informe cuando intenta reconstruir la versión de los datos que vio al abrir el cursor. Los lotes de escritura generan undo con sus actualizaciones y, al confirmar, ese espacio puede acabar reutilizándose si el tablespace se queda corto. RETENTION GUARANTEE protege el undo durante el periodo de retención. Si falta espacio y el tablespace no puede crecer, las escrituras pueden fallar con ORA-30036.
+
+Evidencias: 20261203T150146Z_C05_entender.txt y 20261203T150355Z_C05_validar.txt.
 
 ## Parte C · C06 · ORA-30036
 1. Bloques y MB de undo que necesitaba la carga (USED_UBLK) y tamaño del undo cuando falló.
+1. En la validación, la transacción usó 5651 bloques de undo (USED_UBLK), equivalentes a 44,1 MB. Con los 10 MB fijos del inicio, el UPDATE falló con ORA-30036. Tras ampliar UNDO_L8 a 200 MB y activar la autoextensión, la carga completó las 200 000 actualizaciones.
+Evidencias 20261203T150523Z_C06_entender.txt, 20261203T150601Z_C06_solucionar.txt y 20261203T150615Z_C06_validar.txt.
 2. ¿Qué pasaría con la atomicidad si partieras la carga en lotes con COMMIT? ¿Cuándo lo aceptarías?
+2. La atomicidad pasa a ser por lote. Si falla el tercer lote, los dos primeros ya confirmados quedan aplicados y solo se puede deshacer el trabajo pendiente del tercero. Dividir la carga reduce el undo activo necesario en cada transacción, pero un fallo puede dejar la carga aplicada a medias.
+
+Ahora ejecuta la última fase de C06:
 
 ## Parte C · C12 · Recuperación de la instancia
 1. ¿Qué valores tenían las cuentas 1 y 2 tras la caída y por qué una sobrevive y la otra no? Copia las líneas del alert log que lo prueban.
+1. Saldos después de la recuperación. La cuenta 1 conservó 1111 € porque el cambio se confirmó con COMMIT antes de la caída. La cuenta 2 volvió a 1000 € porque el cambio a 2222 € estaba pendiente y Oracle lo deshizo. Los saldos constan en 20261203T150924Z_C12_validar.txt. Copia también estas líneas del alert log de 20261203T150910Z_C12_solucionar.txt
 2. ¿Qué parte hace el roll forward (redo) y qué parte el rollback (undo)? ¿Por qué no hubo que restaurar nada?
+2. En el roll forward, Oracle reaplicó los cambios registrados en el redo, incluidos cambios de transacciones que aún estaban abiertas. En el rollback, usó el undo para deshacer los cambios de las transacciones sin confirmar, como el de la cuenta 2. El SHUTDOWN ABORT paró la instancia y los ficheros de datos seguían disponibles. Con esos ficheros y el redo en línea, Oracle pudo recuperarse automáticamente al arrancar.
+Evidencia 20261203T150910Z_C12_solucionar.txt.
 
 ## Parte C · C15 · Flashback, undo temporal y cambio de undo
 1. SCN anotado, filas de la cuenta 77 antes del borrado, después y recuperadas con AS OF SCN. ¿Hasta cuándo habrías podido recuperarlas?
+1. En el SCN 9784811, la cuenta 77 tenía 20 movimientos. Después de confirmar el DELETE, el recuento bajó a 0. La consulta AS OF SCN devolvió las 20 filas anteriores al borrado. Las reinserté con INSERT ... SELECT ... AS OF SCN y, tras el COMMIT, la validación confirmó que la cuenta volvía a tener 20 movimientos.
+Evidencias: 20261203T151151Z_C15_diagnosticar.txt, 20261203T151302Z_C15_solucionar.txt y 20261203T151323Z_C15_validar.txt.
 2. Redo generado por la carga en la tabla temporal con TEMP_UNDO_ENABLED = FALSE y = TRUE. Al cambiar UNDO_TABLESPACE, ¿qué estado tenían los segmentos del undo antiguo y del nuevo?
+2. Undo temporal. Al insertar 20 000 filas en U8.L8_TMP, se generaron 124 776 bytes de redo con TEMP_UNDO_ENABLED = FALSE y 280 bytes con TRUE. Con TRUE, el undo de la tabla temporal se guarda en TEMP. En la prueba de cambio de tablespace, UNDO_L8B quedó con 10 segmentos ONLINE y UNDOTBS1 con 10 OFFLINE. Al terminar la prueba, el kit volvió a UNDOTBS1.
 
 ## Parte D · Incidente 1 · INC-8NN
 - **Síntoma (con números):**
