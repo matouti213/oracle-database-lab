@@ -11,31 +11,67 @@ CÓMO SE RELLENA
 
 ## Parte B · C01 · La sesión bloqueadora
 1. En el árbol de `t8 bloqueos`, ¿quién bloqueaba, en qué estado (STATUS) y cuántos segundos llevaba así? ¿Cuántas sesiones esperaban y qué evento?
+1. La sesión pantalla-ana del usuario U8 (SID 214, SERIAL# 20460) llevaba 64 segundos en estado INACTIVE. Había dejado abierta una transacción sobre la cuenta 1 de Ana. Tres sesiones (SID 62, 215 y 216) esperaban por el evento enq: TX - row lock contention, y las tres señalaban a 214 como bloqueador.
+Evidencia: 20261202T194505Z_C01_diagnosticar.txt.
 2. ¿Por qué no se arregla subiendo el aislamiento ni reiniciando la base? ¿Qué hace MAX_IDLE_BLOCKER_TIME y qué valor pusiste?
+2. Subir el aislamiento no libera el bloqueo que mantiene la transacción abierta. Reiniciar interrumpiría todas las sesiones y el problema podría repetirse si la aplicación vuelve a dejar un UPDATE sin COMMIT ni ROLLBACK. En la práctica se configuró MAX_IDLE_BLOCKER_TIME = 5 minutos para que Oracle termine una sesión que permanece inactiva mientras bloquea a otras. La fase observar lo devolvió a 0 para los siguientes casos.
+Evidencias: 20261202T194549Z_C01_validar.txt y 20261202T194605Z_C01_observar.txt.
 
 ## Parte B · C02 · El interbloqueo (ORA-00060)
 1. Copia las dos filas del grafo (*deadlock graph*) y explica qué tenía y qué pedía cada sesión.
+1. TX-00080015-000004FA-CE1992F3-00000000         72      46     X        49672      82      65           X  41652
+TX-0002000B-0000058D-CE1992F3-00000000         82      65     X        41652      72      46           X  49672
+En la primera fila, la sesión 46 tenía el primer recurso TX en modo exclusivo (X) y la 65 lo pedía. En la segunda fila ocurre al revés: la 65 tenía el segundo recurso en modo X y la 46 lo pedía. Cada sesión esperaba a que la otra liberase su recurso, formando un ciclo.
+Evidencia: 20261202T194931Z_C02_diagnosticar.txt.
 2. ¿Qué deshizo Oracle exactamente (la sentencia o la transacción)? ¿Por qué el orden fijo de bloqueo lo evita?
+2. que recibió ORA-00060. El primer UPDATE seguía pendiente hasta que el manejador de errores de L1 ejecutó ROLLBACK y deshizo también ese cargo. Con ORDER BY id_cuenta FOR UPDATE, ambas transferencias intentan bloquear primero la cuenta 201 y después la 202. La sesión que espera por la 201 todavía no posee la 202, así que la otra puede terminar. La validación registró 2 transferencias correctas y 0 interbloqueos.
+Evidencias: 20261202T194845Z_C02_provocar.txt, 20261202T195020Z_C02_solucionar.txt y 20261202T195042Z_C02_validar.txt.
 
 ## Parte B · C03 · La clave ajena sin índice
 1. ¿Qué evento y qué petición (REQUEST) tenía el DELETE en 26ai, y sobre qué tabla apuntaba ROW_WAIT_OBJ#?
+1. El DELETE de la cuenta 10003 (SID 46) esperaba con el evento enq: TX - row lock contention. Pedía el bloqueo de la transacción de cafeteria (SID 220) en modo compartido, REQUEST = S(4). ROW_WAIT_OBJ# apuntaba a la tabla hija MOVIMIENTO, aunque el DELETE se ejecutaba sobre CUENTA.
+Evidencia: 20261202T195417Z_C03_diagnosticar.txt.
 2. Tiempo del DELETE antes y después del índice. ¿Por qué creaste el índice ONLINE?
+2. Antes de crear el índice, el DELETE seguía bloqueado cuando llevaba 32 s de espera. Con IX_MOV_CUENTA sobre MOVIMIENTO(ID_CUENTA), SQL*Plus midió 0,00 s y la baja terminó con el INSERT de la cafetería todavía abierto. Se usó ONLINE para permitir operaciones de escritura en MOVIMIENTO durante la construcción del índice.
+Evidencias: 20261202T195402Z_C03_entender.txt, 20261202T195443Z_C03_solucionar.txt y 20261203T141433Z_C03_validar.txt.
 
 ## Parte B · C04 · La actualización perdida
 1. Saldo esperado y saldo obtenido. Dibuja (en texto) la secuencia de lecturas y escrituras que pierde el ingreso.
+1. La cuenta 400 partía de 1000 €. Tras tres ingresos de 100 €, el saldo esperado era 1300 €, pero quedó en 1100 €.
+Lecturas: I1 lee 1000 → I2 lee 1000 → I3 lee 1000.
+Escrituras: I1 guarda 1100 y confirma → I2 guarda 1100 y confirma → I3 guarda 1100 y confirma.
+Cada sesión sumó 100 € al mismo saldo inicial. Las dos últimas escrituras sobrescribieron la anterior y se perdieron dos incrementos, 200 € en total.
+Evidencia: 20261203T141641Z_C04_entender.txt
 2. Compara SELECT ... FOR UPDATE, UPDATE atómico y control optimista con versión: qué ganas y qué pierdes con cada uno.
+2. 
+- SELECT ... FOR UPDATE (control pesimista). Bloquea la fila al leer el saldo y la conserva bloqueada durante las comprobaciones hasta el COMMIT. Es la solución que probaste: los tres ingresos tardaron 4 s y dejaron la cuenta 400 en 1300 €.
+- UPDATE ... SET saldo = saldo + :importe (actualización atómica). Oracle suma el importe al saldo actual en una sola sentencia. Para un ingreso que solo requiere sumar, elegiría esta opción porque evita leer el saldo por separado y acorta el tiempo de bloqueo.
+- Control optimista con VERSION. Se lee la versión junto con el saldo. El UPDATE incluye WHERE version = :version_leida e incrementa la versión. Si actualiza 0 filas, otra sesión cambió la cuenta y hay que releer el saldo antes de reintentar. Es útil cuando los conflictos son poco frecuentes.
+Evidencias: 20261203T142401Z_C04_solucionar.txt, 20261203T142456Z_C04_validar.txt y 20261203T142515Z_C04_observar.txt.
 
 ## Parte B · C09 · ORA-00054 y la cola de pagos
 1. ¿Qué sesión, MODULE/ACTION y modo (LOCKED_MODE) tenía la tabla cuando falló el ALTER TABLE? ¿Cuánto valía DDL_LOCK_TIMEOUT?
+1. La sesión 206, con MODULE = L8-C09 y ACTION = cobros, mantenía PAGO_PENDIENTE bloqueada en modo RX(3) (ROW EXCLUSIVE). Llevaba 45 segundos en estado INACTIVE con la transacción abierta. Como DDL_LOCK_TIMEOUT valía 0, el ALTER TABLE falló inmediatamente con ORA-00054.
+Evidencias: 20261203T143503Z_C09_diagnosticar.txt y 20261203T143439Z_C09_entender.txt.
 2. ¿Qué filas cogió el segundo cobrador con SKIP LOCKED y cuántos segundos esperó el ALTER TABLE con DDL_LOCK_TIMEOUT = 60? ¿Qué diferencia hay entre NOWAIT, WAIT n y SKIP LOCKED?
+2. Con FOR UPDATE SKIP LOCKED, el segundo cobrador saltó los pagos 1 y 2, ya reservados, y tomó los pagos 3, 4, 5 y 6. En la sesión de mantenimiento se fijó DDL_LOCK_TIMEOUT = 60 segundos. El ALTER TABLE tardó 5,11 segundos y terminó cuando la sesión de cobros liberó la tabla.
+Evidencia: 20261203T143547Z_C09_solucionar.txt.
 
 ## Parte B · C13 · SAVEPOINT y LOCK TABLE
 1. Saldos de 501, 502 y 503 antes y después del arreglo. ¿Qué deshace ROLLBACK TO SAVEPOINT, qué deja y por qué la transacción sigue abierta?
+1. Antes del arreglo, las cuentas 501, 502 y 503 quedaron en 1000 €, 1000 € y 0 €. Al fallar el cobro de la comisión, el procedimiento ejecutó un ROLLBACK completo y deshizo también el pago. Después del arreglo quedaron en 900 €, 1100 € y 0 €, con una comisión pendiente de 2 €. El SAVEPOINT se colocó después del pago y antes de la comisión. ROLLBACK TO deshizo solo los cambios posteriores a ese punto y dejó la transacción abierta. El COMMIT posterior confirmó el pago.
+Evidencias: 20261202T193542Z_C13_entender.txt y 20261202T193702Z_C13_validar.txt.
 2. ¿Por qué S2, que ya esperaba la fila 502, siguió esperando tras el ROLLBACK TO, y S3 sí la obtuvo? ¿Qué modo TM tenía la tabla y por qué SHARE NOWAIT dio ORA-00054 y ROW SHARE no?
+2. S2 ya estaba esperando a que terminara la transacción de S1 cuando S1 ejecutó ROLLBACK TO. Aunque se liberó la fila 502, S2 siguió esperando hasta el ROLLBACK final de S1. S3 llegó después de liberarse la fila y pudo reservarla al instante con FOR UPDATE NOWAIT. En la prueba de tabla, el UPDATE mantenía un bloqueo TM en modo RX(3) (ROW EXCLUSIVE). SHARE es incompatible con RX, por eso SHARE NOWAIT devolvió ORA-00054. ROW SHARE sí es compatible y se concedió.
+Evidencia: 20261202T193619Z_C13_diagnosticar.txt.
 
 ## Parte B · C14 · Lectura consistente del cuadre
 1. DIFERENCIA con READ COMMITTED, con SERIALIZABLE y con READ ONLY. ¿Por qué cambia, si cada consulta es consistente por sí sola?
+1. Con READ COMMITTED, la diferencia fue de 500 € porque cada SELECT vio los datos confirmados al inicio de esa consulta. Entre las dos sumas, la sesión W confirmó un ingreso de 500 €. Con SERIALIZABLE, la diferencia fue de 0 € porque ambas sumas usaron la misma vista de los datos durante toda la transacción. Con READ ONLY también se esperan 0 € por ese mismo motivo. En esta fase queda pendiente medir ese último valor.
+Evidencias: 20261203T144508Z_C14_entender.txt y 20261203T144534Z_C14_diagnosticar.txt.
 2. ¿Qué error dio el UPDATE dentro de READ ONLY? ¿Qué precio tiene alargar una transacción de solo lectura (piensa en el undo y en ORA-01555)?
+2. El UPDATE devolvió ORA-01456 porque READ ONLY impide modificar filas, incluso con SET saldo = saldo. Si el informe dura mucho y otras sesiones modifican los datos, Oracle necesita versiones anteriores para mantener la lectura consistente. La PDB usa UNDOTBS1 con UNDO_RETENTION = 900 segundos. Si se reutiliza el undo que el informe todavía necesita, la consulta puede fallar con ORA-01555.
+Evidencia: 20261203T144534Z_C14_diagnosticar.txt.
 
 ## Parte C · C05 · ORA-01555
 1. Tamaño del undo, AUTOEXTENSIBLE, UNDO_RETENTION y a qué segundo falló el informe. ¿Qué dicen MAXQUERYLEN y SSOLDERRCNT de V$UNDOSTAT?

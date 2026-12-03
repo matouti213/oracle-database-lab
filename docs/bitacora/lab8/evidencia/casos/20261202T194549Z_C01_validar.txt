@@ -1,0 +1,8 @@
+== EVIDENCIA alumno=E064 hora=2026-12-02T19:45:49Z origen=t8/C01_validar
+== EVIDENCIA contenedor=91dd6fc398d8 dbid=1509902213 arranque=2026-12-02T19:15:06 scn=8733989
+
+==================== C01 · validar ====================
+OK    sesiones de C01 esperando un bloqueo de fila (0)
+OK    sesión bloqueadora de Ana terminada (0)
+OK    saldo de la cuenta 1 (1000 + 3 transferencias de 5; el -10 de Ana se deshizo) (1015)
+OK    MAX_IDLE_BLOCKER_TIME = 5 minutos (prevención activa)
