@@ -1,0 +1,5 @@
+== EVIDENCIA alumno=E064 hora=2026-12-03T15:16:55Z origen=t8/INC-806_romper
+== EVIDENCIA contenedor=91dd6fc398d8 dbid=1509902213 arranque=2026-12-03T15:09:06 scn=9785409
+== INC-806 · romper · alumno E064 · semilla 64
+Tres ingresos de 100 sobre 1000 en la cuenta 464: saldo 1100 (debe ser 1300)
+Roto: el procedimiento U8.INGRESAR está en producción y la cuenta 464 no cuadra.

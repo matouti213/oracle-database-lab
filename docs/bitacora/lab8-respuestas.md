@@ -106,21 +106,21 @@ Evidencias: 20261203T151151Z_C15_diagnosticar.txt, 20261203T151302Z_C15_solucion
 2. Redo generado por la carga en la tabla temporal con TEMP_UNDO_ENABLED = FALSE y = TRUE. Al cambiar UNDO_TABLESPACE, ¿qué estado tenían los segmentos del undo antiguo y del nuevo?
 2. Undo temporal. Al insertar 20 000 filas en U8.L8_TMP, se generaron 124 776 bytes de redo con TEMP_UNDO_ENABLED = FALSE y 280 bytes con TRUE. Con TRUE, el undo de la tabla temporal se guarda en TEMP. En la prueba de cambio de tablespace, UNDO_L8B quedó con 10 segmentos ONLINE y UNDOTBS1 con 10 OFFLINE. Al terminar la prueba, el kit volvió a UNDOTBS1.
 
-## Parte D · Incidente 1 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+## Parte D · Incidente 1 · INC-806
+- **Síntoma (con números):**La cuenta 464 partía de 1000 €. Tras tres ingresos simultáneos de 100 €, quedó en 1100 € en vez de 1300 €. Faltaban 200 €. El fallo quedó registrado en 20261203T151658Z_INC-806_verificar.txt.
+- **Pasos del PB-8 seguidos (herramientas y vistas):**Clasifiqué el incidente como resultado incorrecto sin error. Reproduje el fallo con incidente8 INC-806 verificar y consulté DBA_SOURCE para revisar U8.INGRESAR.
+- **Causa raíz:**El procedimiento leía el saldo en v_saldo, hacía una pausa y escribía v_saldo + p_importe. Las tres sesiones partieron de 1000 € y escribieron 1100 €, por lo que se perdieron dos incrementos.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:**Ejecuté CREATE OR REPLACE PROCEDURE u8.ingresar y cambié la escritura a UPDATE u8.cuenta SET saldo = saldo + p_importe WHERE id_cuenta = p_cuenta;. Conservé la pausa previa y el COMMIT. Así cada ingreso suma sobre el saldo actual en una sola sentencia.
+- **Verificación (archivo de evidencia con todo OK):**incidente8 INC-806 verificar dio OK con un saldo de 1300 €. Evidencia docs/bitacora/lab8/evidencia/incidentes/20261203T151754Z_INC-806_verificar.txt.
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:**Usar incrementos atómicos y probar ingresos simultáneos sobre la misma cuenta. Acepto que los UPDATE sobre esa fila se ejecuten por turnos para conservar todos los incrementos.
 
-## Parte D · Incidente 2 · INC-8NN
-- **Síntoma (con números):**
-- **Pasos del PB-8 seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita) y qué precio aceptas:**
+## Parte D · Incidente 2 · INC-804
+- **Síntoma (con números):**El informe falló con ORA-01555 a los 19,5 s, tras leer una fila. Los informes de cierre pueden durar hasta 24 min. Evidencia inicial 20261203T152010Z_INC-804_verificar.txt.
+- **Pasos del PB-8 seguidos (herramientas y vistas):**Reproduje el fallo con incidente8 INC-804 verificar. Usé t8 undo y t8 parametros para revisar el tablespace activo, su tamaño, la autoextensión y la retención. En V$UNDOSTAT, la franja de 15:19 a 15:20 mostró SSOLDERRCNT = 1.
+- **Causa raíz:**UNDO_L8 tenía 10 MB fijos y una retención de 300 s. Los lotes generaron undo y se reutilizó el que el informe todavía necesitaba para reconstruir su lectura.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:**En FREEPDB1, amplié el fichero de UNDO_L8 con RESIZE 200M, habilité AUTOEXTEND ON NEXT 50M MAXSIZE 2G y ejecuté ALTER SYSTEM SET undo_retention = 1800. Los 30 min de retención dejan 6 min de margen sobre la duración máxima indicada en el ticket.
+- **Verificación (archivo de evidencia con todo OK):**incidente8 INC-804 verificar dio INFORME OK, con 200 000 filas leídas, retención suficiente y autoextensión activa. Evidencia docs/bitacora/lab8/evidencia/incidentes/20261203T152240Z_INC-804_verificar.txt.
+- **Prevención (qué evitaría que se repita) y qué precio aceptas:**Dimensionar el undo con mediciones de los lotes y la duración de los informes, y vigilar SSOLDERRCNT y el espacio disponible. Acepto reservar más espacio en disco, con un límite de 2 GB para el fichero.
 
 ## Parte E · Reflexión
 1. De los once casos ★, ¿cuál se parece más a algo que hayas visto en una aplicación real o en tus prácticas? ¿Qué harías distinto ahora?

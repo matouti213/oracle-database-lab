@@ -1,0 +1,6 @@
+== EVIDENCIA alumno=E064 hora=2026-12-03T15:16:59Z origen=t8/INC-806_verificar
+== EVIDENCIA contenedor=91dd6fc398d8 dbid=1509902213 arranque=2026-12-03T15:09:06 scn=9785443
+== INC-806 · verificar · alumno E064 · semilla 64
+OK    Incidente INC-806 roto para E064 (semilla 64) el 2026-12-03 15:16 · cuenta 464
+   Tres ingresos de 100 sobre 1000 en la cuenta 464: saldo 1100 (debe ser 1300)
+FALLO saldo de la cuenta 464 tras tres ingresos simultáneos de 100: hay '1100', se esperaba '1300'
