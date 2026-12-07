@@ -22,17 +22,25 @@ Evidencia 20261207T213340Z_C01_observar.txt.
 
 ## Parte C · C03 · Literales y análisis completos
 1. Análisis completos y tiempo con literales, con variables de enlace y con CURSOR_SHARING = FORCE (tus cifras).
-1. 
+1. Análisis completos y tiempo. Para las mismas 5000 fichas, con literales medí 5030 análisis completos y 2500 ms. Con variables de enlace, 28 análisis y 120 ms. Con CURSOR_SHARING = FORCE, 31 análisis y 160 ms. Las variables de enlace dieron el menor tiempo en mi prueba.
+Evidencia 20261207T213806Z_C03_observar.txt.
 2. ¿Por qué FORCE es un puente y no la solución? ¿Qué ve el DBA en V$SQL que lo delata (FORCE_MATCHING_SIGNATURE)?
-2. 
+2. Por qué FORCE es un puente. Con FORCE, Oracle sustituyó el literal por :"SYS_B_0" y reutilizó un cursor en las 5000 ejecuciones. El ajuste es temporal porque la aplicación sigue concatenando literales y la sustitución puede cambiar las estimaciones de selectividad del optimizador. La corrección en la aplicación es usar variables de enlace. En V$SQL, los 5000 SQL_ID distintos de la tanda con literales tenían la misma FORCE_MATCHING_SIGNATURE, 14573098645096361820.
+Evidencias 20261207T213711Z_C03_diagnosticar.txt y 20261207T213806Z_C03_observar.txt.
 
 ## Parte C · C04 · El informe que se desborda a TEMP
 1. Bloques de TEMP, tipo de pasada y tiempo del informe antes y después. ¿Qué hacía el disparador de logon?
+1. Uso de TEMP, tipo de pasada y tiempo. El informe completo ordenó 1 000 000 de pedidos en 1550 ms. Escribió y leyó 5456 bloques en TEMP y la ordenación fue 1 PASS. Al iniciar sesión, el disparador T6.C04_LEGADO activaba WORKAREA_SIZE_POLICY = MANUAL y limitaba SORT_AREA_SIZE a 1 MiB. Tras eliminarlo, el mismo informe con política AUTO tardó 550 ms, usó 0 bloques de TEMP y la ordenación salió OPTIMAL.
+Evidencias 20261207T213957Z_C04_diagnosticar.txt y 20261207T214121Z_C04_observar.txt.
 2. ¿Por qué el TOP 100 cabe en memoria y el informe completo no?
+2. Por qué el TOP 100 cabe en memoria. Para devolver las 100 primeras filas, Oracle solo necesita conservar los 100 mejores candidatos mientras examina los pedidos. Eso requiere menos memoria que ordenar el millón de filas del informe completo. En mi prueba, el TOP 100 tardó 70 ms, utilizó 0 bloques de TEMP y salió OPTIMAL. El informe completo también cupo en memoria al pasar a AUTO.
+Evidencia 20261207T214121Z_C04_observar.txt.
 
 ## Parte D · C07 · EXPLAIN PLAN frente al plan real
 1. Copia el predicado que delata el problema en el plan real y explica de dónde sale.
+1. 
 2. Lecturas y p95 de V1 y V2. ¿Por qué EXPLAIN PLAN no lo vio?
+2. 
 
 ## Parte D · C08 · E-Rows frente a A-Rows
 1. Estimación y filas reales antes y después del grupo de columnas. ¿En qué línea del plan se separan por primera vez?
