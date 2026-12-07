@@ -78,13 +78,19 @@ Evidencia 20261207T220432Z_C14_observar.txt.
 
 ## Parte F · C17 · INC-604 con AWR, ASH y ADDM
 1. SLI y SLO; p95 antes y después; instantáneas AWR que usaste.
-1. 
+1. El SLI fue la latencia p95 de la búsqueda y el SLO exigía menos de 20 ms. Con 3 sesiones durante 120 s, el p95 bajó de 51,4 ms en V1 a 1,01 ms en V2. Las lecturas lógicas por ejecución bajaron de 4853 a 93. La tanda V1 quedó entre las instantáneas AWR 189 y 190.
+Evidencias 20261207T222504Z_C17_entender.txt, 20261207T222804Z_C17_validar.txt y 20261207T222821Z_C17_observar.txt.
 2. ¿Qué dijeron ASH, AWR y ADDM, y qué no podían decirte? ¿Cuál fue el ÚNICO cambio?
-2. 
+2. ASH señaló al SQL 0dbx7196jdajy con 284 muestras ON CPU. AWR midió 6024 ejecuciones y 283,2 s acumulados en el intervalo. ADDM destacó las sentencias de mayor impacto y la limitación de CPU. La conversión implícita se identificó al revisar el plan real, que mostraba TO_NUMBER("CODIGO_POSTAL"). El único cambio fue pasar el código postal como VARCHAR2, lo que permitió usar el índice IX_T6_PED_CP.
+Evidencias 20261207T222527Z_C17_diagnosticar.txt y 20261207T222545Z_C17_solucionar.txt.
 
 ## Parte F · C18 · SQL Plan Management
 1. PLAN_HASH_VALUE y lecturas del lunes, del martes y con la línea base.
+1. El lunes, el informe usó el plan 1767728868 con 194 lecturas lógicas por ejecución. El martes, tras la recogida sin histograma, pasó al plan 2571571058 con 5227 lecturas. Al cargar desde AWR la línea base SPM, el informe volvió a usar el plan 1767728868 y bajó a 189 lecturas por ejecución, con las estadísticas del martes.
+Evidencias 20261207T223823Z_C18_provocar.txt y 20261207T224002Z_C18_validar.txt.
 2. ¿Qué hizo la evolución con el plan nuevo y por qué? ¿Qué queda pendiente para que no vuelva a pasar?
+2. La evolución comparó el plan del recorrido completo con la línea base y mantuvo el plan nuevo con ACCEPTED = NO porque no superó el criterio de beneficio. El plan cargado desde AWR siguió aceptado. Queda corregir la preferencia METHOD_OPT, ya que SIZE 1 recoge ESTADO sin histograma. El cambio de estadísticas se puede probar con estadísticas pendientes antes de publicarlo, como en C13.
+Evidencia 20261207T224016Z_C18_observar.txt.
 
 ## Parte G · Incidente 1 · INC-6NN
 - **Síntoma (con números):**

@@ -1,0 +1,7 @@
+== EVIDENCIA alumno=E064 hora=2026-12-07T22:24:03Z origen=t6/base
+== EVIDENCIA contenedor=91dd6fc398d8 dbid=1509902213 arranque=2026-12-07T19:23:52 scn=9884769
+== Líneas base registradas (T6.LINEA_BASE) ==
+
+HORA     CASO ETIQUETA             SQL_ID         PLAN_HASH       EJEC     MS_EJEC  GETS_EJEC FILAS_EJEC MEJORA
+-------- ---- -------------------- ------------- ---------- ---------- ----------- ---------- ---------- ----------
+22:24:03 C17  ANTES                0dbx7196jdajy 2571571058       6024       47.02       4853          1 x1.0
