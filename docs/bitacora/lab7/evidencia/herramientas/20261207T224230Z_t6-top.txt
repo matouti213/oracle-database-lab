@@ -1,0 +1,4 @@
+== EVIDENCIA alumno=E064 hora=2026-12-07T22:42:30Z origen=t6/top
+== EVIDENCIA contenedor=91dd6fc398d8 dbid=1509902213 arranque=2026-12-07T19:23:52 scn=9894461
+== Top 5 sentencias por gets (filtro: t6_cp) ==
+-- Siguiente paso: «t6 plan SQL_ID» para ver el plan real de la que más pesa.

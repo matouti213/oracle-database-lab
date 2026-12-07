@@ -92,29 +92,30 @@ Evidencias 20261207T223823Z_C18_provocar.txt y 20261207T224002Z_C18_validar.txt.
 2. La evolución comparó el plan del recorrido completo con la línea base y mantuvo el plan nuevo con ACCEPTED = NO porque no superó el criterio de beneficio. El plan cargado desde AWR siguió aceptado. Queda corregir la preferencia METHOD_OPT, ya que SIZE 1 recoge ESTADO sin histograma. El cambio de estadísticas se puede probar con estadísticas pendientes antes de publicarlo, como en C13.
 Evidencia 20261207T224016Z_C18_observar.txt.
 
-## Parte G · Incidente 1 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 1 · INC-606
+- **Síntoma (con números):** La búsqueda por código postal volvió a ir lenta aunque seguía en producción BUSCAR_CP_V2. La avería se reprodujo en modo UNUSABLE.
+- **Playbook y pasos seguidos (herramientas y vistas):** Seguí PB-2 y RB-3. Con t6 indices PEDIDO, que consulta DBA_INDEXES, vi que IX_T6_PED_CP estaba UNUSABLE aunque era VISIBLE.
+Causa raíz. El índice de CODIGO_POSTAL estaba inutilizable, así que V2 no podía usarlo para resolver la búsqueda.
+- **Causa raíz:** El índice de CODIGO_POSTAL estaba inutilizable, así que V2 no podía usarlo para resolver la búsqueda.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** Ejecuté ALTER INDEX t6.ix_t6_ped_cp REBUILD ONLINE; en FREEPDB1. Reconstruí el índice afectado y comprobé que quedó VALID y VISIBLE.
+- **Verificación (archivo de evidencia con todo OK):** incidente INC-606 verificar dio todos los controles en OK. V2 volvió a usar el índice y registró 133 lecturas por búsqueda. Evidencia 20261207T224305Z_INC-606_verificar.txt.
+- **Prevención (qué evitaría que se repita):** Comprobar STATUS y VISIBILITY de los índices después del mantenimiento y repetir una búsqueda con la aplicación para verificar el plan y las lecturas.
 
-## Parte G · Incidente 2 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 2 · INC-607
+- **Síntoma (con números):** El historial del cliente 7208 iba lento aunque el índice de ID_CLIENTE estaba VALID y VISIBLE.
+- **Playbook y pasos seguidos (herramientas y vistas):** Seguí PB-3 y RB-4. Con t6 spm lista inc607 encontré una línea base habilitada, aceptada y fijada (FIXED = YES).
+- **Causa raíz:** La línea base fijada favorecía un recorrido completo de PEDIDO. El índice estaba disponible, pero ese plan dirigía la ejecución por otro acceso.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** Usé DBMS_SPM.ALTER_SQL_PLAN_BASELINE con attribute_name => 'ENABLED' y attribute_value => 'NO' para deshabilitar solo SQL_PLAN_6jv11k80dz3z995a18d93. Se modificó 1 plan y se conservó su registro para poder revertir el cambio.
+- **Verificación (archivo de evidencia con todo OK):** incidente INC-607 verificar confirmó el acceso por índice, 579 lecturas de media y que no quedaba ninguna línea base FIXED activa para el historial. Evidencia 20261207T225502Z_INC-607_verificar.txt.
+- **Prevención (qué evitaría que se repita):** Medir las lecturas con la cuenta de la aplicación antes de fijar un plan y revisar las líneas base activas cuando cambie el rendimiento.
 
-## Parte G · Incidente 3 · INC-6NN
-- **Síntoma (con números):**
-- **Playbook y pasos seguidos (herramientas y vistas):**
-- **Causa raíz:**
-- **Arreglo aplicado (órdenes exactas) y por qué ese:**
-- **Verificación (archivo de evidencia con todo OK):**
-- **Prevención (qué evitaría que se repita):**
+## Parte G · Incidente 3 · INC-610
+- **Síntoma (con números):** Varias pantallas se ralentizaron a la vez. OPTIMIZER_INDEX_COST_ADJ estaba en 3800 en FREEPDB1, frente al valor por defecto de 100.
+- **Playbook y pasos seguidos (herramientas y vistas):** Seguí PB-3. Consulté V$SYSTEM_PARAMETER para ver el valor activo y V$SPPARAMETER para comprobar que 3800 estaba guardado para CON_ID = 3.
+- **Causa raíz:** El ajuste encarecía el acceso por índice para el optimizador en toda la PDB, por lo que podía cambiar varios planes a la vez.
+- **Arreglo aplicado (órdenes exactas) y por qué ese:** Ejecuté ALTER SYSTEM RESET optimizer_index_cost_adj SCOPE=BOTH; dentro de FREEPDB1. Así eliminé el ajuste persistente y la PDB volvió a heredar el valor por defecto.
+- **Verificación (archivo de evidencia con todo OK):** incidente INC-610 verificar confirmó el valor 100, la eliminación de la entrada del SPFILE y el uso de IX_T6_PED_CP por V2. Evidencia 20261207T225823Z_INC-610_verificar.txt.
+- **Prevención (qué evitaría que se repita):** Registrar los cambios de parámetros de la PDB y probar las consultas principales antes y después de aplicarlos.
 
 ## Parte H · Reflexión
 1. De todo el laboratorio, ¿qué cambio dio más mejora por menos riesgo? Justifícalo con tus números.
