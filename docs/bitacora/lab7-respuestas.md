@@ -54,21 +54,33 @@ Evidencias 20261207T214828Z_C08_entender.txt y 20261207T215013Z_C08_observar.txt
 
 ## Parte E · C12 · Estadísticas obsoletas
 1. Filas según las estadísticas y reales; método de unión y lecturas antes y después.
-1. 
+1. Antes de recoger estadísticas, CARRITO figuraba con 100 filas, aunque tenía 200 100. El informe usó NESTED LOOPS e hizo 212 170 lecturas lógicas. Después de actualizar las estadísticas, Oracle registró 200 100 filas, pasó a HASH JOIN y redujo las lecturas a 5907.
+Evidencias 20261207T215434Z_C12_entender.txt, 20261207T215642Z_C12_diagnosticar.txt y 20261207T215721Z_C12_validar.txt.
 2. ¿Por qué la tarea automática no lo habría arreglado a tiempo? ¿Quién debe recoger y cuándo?
-2. 
+2. La tarea automática estaba habilitada y su ventana empezaba a las 22:00 y duraba 4 horas. Una carga que terminara después de esa ventana podía dejar al informe de primera hora con las estadísticas antiguas. El propio proceso de carga debe ejecutar DBMS_STATS.GATHER_TABLE_STATS sobre T6.CARRITO al terminar la carga, después del COMMIT y antes del informe.
+Evidencia 20261207T215737Z_C12_observar.txt.
 
 ## Parte E · C13 · El ciclo de estadísticas con red
 1. Describe el ciclo que seguiste (pendientes, probar, publicar, restaurar, bloquear) con la vista que comprueba cada paso.
+1. Puse PUBLISH = FALSE y comprobé la recogida en DBA_TAB_PENDING_STATS. Activé OPTIMIZER_USE_PENDING_STATISTICS solo en mi sesión y vi en PLAN_TABLE que la estimación para el estado E bajó de 250 000 a 185 277, igual al recuento real. Tras publicar, DBA_TAB_STATISTICS mostró STALE = NO. Consulté DBA_TAB_STATS_HISTORY, restauré las estadísticas anteriores y comprobé HISTOGRAM = NONE en DBA_TAB_COL_STATISTICS. Al bloquearlas, DBA_TAB_STATISTICS mostró STATTYPE_LOCKED = ALL.
+Evidencias 20261207T215817Z_C13_entender.txt, 20261207T215849Z_C13_solucionar.txt y 20261207T215943Z_C13_observar.txt.
 2. ¿Qué error obtuviste al recoger sobre estadísticas bloqueadas y cómo se recoge si de verdad hace falta?
+2. La recogida devolvió ORA-20005: object statistics are locked (stattype = ALL). Si hace falta recogerlas manteniendo el bloqueo, se puede ejecutar DBMS_STATS.GATHER_TABLE_STATS('T6', 'PEDIDO', force => TRUE). En la prueba, el script desbloqueó las estadísticas al terminar.
+Evidencia 20261207T215943Z_C13_observar.txt.
 
 ## Parte E · C14 · El índice invisible
 1. Lecturas por apertura del panel antes y después. ¿Cómo probaste el índice sin que lo viera nadie más?
+1. El panel pasó de 5266 a 118 lecturas lógicas por apertura. Creé IX_T6_C14_PEND como INVISIBLE, activé OPTIMIZER_USE_INVISIBLE_INDEXES = TRUE solo en la sesión de prueba y comprobé con DISPLAY_CURSOR que el plan real usaba INDEX RANGE SCAN. Tras la prueba, desactivé el ajuste de sesión e hice visible el índice.
+Evidencias 20261207T220231Z_C14_solucionar.txt y 20261207T220413Z_C14_validar.txt.
 2. Redo con el índice INVISIBLE y VISIBLE: ¿qué demuestra?
+2. Al cambiar el canal de 20 000 pedidos, se generaron 9007 KB de redo sin mantener el índice, 10 403 KB con el índice invisible y 10 403 KB con el visible. El coste de escritura fue igual en ambos estados, porque Oracle mantiene el índice durante el UPDATE. La visibilidad controla si el optimizador lo considera para las consultas.
+Evidencia 20261207T220432Z_C14_observar.txt.
 
 ## Parte F · C17 · INC-604 con AWR, ASH y ADDM
 1. SLI y SLO; p95 antes y después; instantáneas AWR que usaste.
+1. 
 2. ¿Qué dijeron ASH, AWR y ADDM, y qué no podían decirte? ¿Cuál fue el ÚNICO cambio?
+2. 
 
 ## Parte F · C18 · SQL Plan Management
 1. PLAN_HASH_VALUE y lecturas del lunes, del martes y con la línea base.
