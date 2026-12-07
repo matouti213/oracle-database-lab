@@ -119,4 +119,8 @@ Causa raíz. El índice de CODIGO_POSTAL estaba inutilizable, así que V2 no pod
 
 ## Parte H · Reflexión
 1. De todo el laboratorio, ¿qué cambio dio más mejora por menos riesgo? Justifícalo con tus números.
+1. Me quedo con el cambio de C17. La búsqueda por código postal iba lenta porque la aplicación enviaba el código como número y Oracle tenía que convertir la columna de texto. Al enviarlo como VARCHAR2, la consulta pudo aprovechar el índice que ya existía. Con la misma carga, el p95 bajó de 51,4 a 1,01 ms y las lecturas lógicas pasaron de 4853 a 93 por ejecución. Me parece un cambio de bajo riesgo porque solo cambiamos el tipo del parámetro y pudimos comprobar la mejora sin tocar los datos ni crear otro índice.
+
+Evidencia: 20261207T222804Z_C17_validar.txt.
 2. Un caso no evaluable (sin ★) que hayas hecho y qué aprendiste de él (opcional, cuenta para la certificación).
+2. 
