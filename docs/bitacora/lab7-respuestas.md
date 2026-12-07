@@ -11,12 +11,20 @@ CÓMO SE RELLENA
 
 ## Parte B · C01 · Más sesiones no es más rendimiento
 1. ¿Cuántas llamadas por segundo y qué p95 tuviste con 1, 2 y 8 sesiones? ¿Qué número de sesiones recomiendas y por qué?
+1. Rendimiento y tamaño del pool. Con 1 sesión medí 7,9 llamadas/s y un p95 de 126,0 ms. Con 2 sesiones, 16,8 llamadas/s y 127 ms. Con 8 sesiones, 18,9 llamadas/s y 942,5 ms. Para esta carga elegiría 2 sesiones: conservan cerca del 89 % del rendimiento de la tanda de 8 y reducen el p95 alrededor del 87 %.
+Evidencias 20261207T213116Z_C01_entender.txt y 20261207T213320Z_C01_validar.txt.
 2. ¿Qué evento domina con 8 sesiones y qué significa en Oracle Free?
+2. Evento dominante. Con 8 sesiones dominó resmgr:cpu quantum, con 260 de 359 muestras ASH (72,4 %). La instancia tenía 2 CPU y la carga media de sesiones activas (AAS) llegó a 8,7. El gestor de recursos hacía esperar a las sesiones su turno de CPU.
+Evidencia 20261207T213141Z_C01_diagnosticar.txt.
 3. Comprueba la ley de Little (N = X · R) con tus tres medidas.
+3. Ley de Little. Multipliqué las llamadas por segundo por la latencia media en segundos. Con 1 sesión, 7,9 × 0,1244 ≈ 1,0. Con 2, 16,8 × 0,1182 ≈ 2,0. Con 8, 18,9 × 0,4132 ≈ 7,8. Los resultados se acercan a las 1, 2 y 8 sesiones de cada tanda.
+Evidencia 20261207T213340Z_C01_observar.txt.
 
 ## Parte C · C03 · Literales y análisis completos
 1. Análisis completos y tiempo con literales, con variables de enlace y con CURSOR_SHARING = FORCE (tus cifras).
+1. 
 2. ¿Por qué FORCE es un puente y no la solución? ¿Qué ve el DBA en V$SQL que lo delata (FORCE_MATCHING_SIGNATURE)?
+2. 
 
 ## Parte C · C04 · El informe que se desborda a TEMP
 1. Bloques de TEMP, tipo de pasada y tiempo del informe antes y después. ¿Qué hacía el disparador de logon?
