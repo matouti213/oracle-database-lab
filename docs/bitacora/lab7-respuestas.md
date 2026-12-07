@@ -38,17 +38,25 @@ Evidencia 20261207T214121Z_C04_observar.txt.
 
 ## Parte D · C07 · EXPLAIN PLAN frente al plan real
 1. Copia el predicado que delata el problema en el plan real y explica de dónde sale.
-1. 
+1. El plan real de V1 mostró filter(TO_NUMBER("CODIGO_POSTAL")=:B1). La aplicación pasó :B1 como NUMBER y CODIGO_POSTAL era una columna de texto. Oracle convirtió la columna para hacer la comparación, así que el plan recorrió PEDIDO entera con TABLE ACCESS FULL.
+Evidencia 20261207T214415Z_C07_diagnosticar.txt.
 2. Lecturas y p95 de V1 y V2. ¿Por qué EXPLAIN PLAN no lo vio?
-2. 
+2. V1 hizo 5227 lecturas lógicas por búsqueda con un p95 de 44,9 ms. V2 hizo 95 lecturas con un p95 de 0,6 ms. En esta prueba, EXPLAIN PLAN trató la variable como texto y predijo un acceso por índice. El cursor real de V1 recibió un número. Al pasar la variable como texto en V2, el plan real usó IX_T6_PED_CP.
+Evidencias 20261207T214356Z_C07_entender.txt, 20261207T214415Z_C07_diagnosticar.txt y 20261207T214613Z_C07_validar.txt.
 
 ## Parte D · C08 · E-Rows frente a A-Rows
 1. Estimación y filas reales antes y después del grupo de columnas. ¿En qué línea del plan se separan por primera vez?
+1. Leyendo el plan de dentro hacia fuera, en el Id 4 hay una diferencia pequeña (50 estimadas y 56 reales). La primera desviación importante aparece en el Id 3, al aplicar el filtro de comunidad sobre CLIENTE: 3 estimadas frente a 56 reales. Tras crear el grupo de columnas, el Id 3 pasó a 50 estimadas frente a 56 reales.
+Evidencias 20261207T214848Z_C08_diagnosticar.txt y 20261207T214910Z_C08_solucionar.txt.
 2. ¿Por qué el optimizador multiplicaba mal las dos selectividades?
+2. Oracle estimó los filtros por separado y los combinó como si CIUDAD y COMUNIDAD fueran independientes. En mis datos, cada ciudad pertenece a una sola comunidad. Filtrar Ciudad0042 ya deja 56 clientes y añadir COM09 conserva esos mismos 56. Las estadísticas del grupo permiten estimar los dos filtros juntos.
+Evidencias 20261207T214828Z_C08_entender.txt y 20261207T215013Z_C08_observar.txt.
 
 ## Parte E · C12 · Estadísticas obsoletas
 1. Filas según las estadísticas y reales; método de unión y lecturas antes y después.
+1. 
 2. ¿Por qué la tarea automática no lo habría arreglado a tiempo? ¿Quién debe recoger y cuándo?
+2. 
 
 ## Parte E · C13 · El ciclo de estadísticas con red
 1. Describe el ciclo que seguiste (pendientes, probar, publicar, restaurar, bloquear) con la vista que comprueba cada paso.
